@@ -1,15 +1,31 @@
+/**
+ * Origin of the Supabase project used by the browser client (lib/supabase/client.ts).
+ * The CSP below must allow it in connect-src, otherwise the browser blocks every
+ * sign-in / database / storage request before it leaves the page.
+ * Read at build/start time from NEXT_PUBLIC_SUPABASE_URL; empty if unset or invalid.
+ */
+function supabaseOrigin() {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").origin;
+  } catch {
+    return "";
+  }
+}
+
+// `next dev` evaluates code with eval(); a CSP without 'unsafe-eval' stops the
+// client bundle from running (the page never hydrates). Production never needs it.
+const isDev = process.env.NODE_ENV !== "production";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
-    // V2 note: once media moves to Cloudinary/Supabase Storage, add the
-    // remote domain(s) here so next/image can optimize hosted photos.
     remotePatterns: [],
     formats: ["image/avif", "image/webp"]
   },
   async headers() {
-    // Security headers applied by the Next.js application on every response.
+    const supabase = supabaseOrigin();
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
@@ -19,17 +35,15 @@ const nextConfig = {
         value:
           "camera=(), microphone=(), geolocation=(), interest-cohort=(), payment=(), usb=()"
       },
-      // CSP tuned to this site: Next.js, Google Fonts (via next/font), Formspree,
-      // Google Maps embed, WhatsApp links. No unnecessary wildcards.
       {
         key: "Content-Security-Policy",
         value: [
           "default-src 'self'",
-          "script-src 'self' 'unsafe-inline'",
+          `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
           "font-src 'self' data:",
-          "connect-src 'self' https://formspree.io",
+          `connect-src 'self' https://formspree.io${supabase ? " " + supabase : ""}`,
           "frame-src 'self' https://www.google.com https://maps.google.com",
           "frame-ancestors 'none'",
           "base-uri 'self'",
