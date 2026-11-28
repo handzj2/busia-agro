@@ -7,6 +7,19 @@ import { useRouter } from 'next/navigation';
 import { company } from '@/content/company';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
+// Roles allowed into the content workspace. Keep in sync with the guard in
+// app/admin/page.tsx and the check in app/api/admin/seed/route.ts.
+const ADMIN_ROLES = ['admin', 'editor'];
+
+// fetch() rejects with a bare "Failed to fetch" for CSP blocks, DNS failures and
+// offline browsers. Say what to check instead of showing that.
+function friendlyError(message: string): string {
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    return 'Could not reach the Supabase server. Check your connection, the NEXT_PUBLIC_SUPABASE_URL value, and that this site is allowed to connect to it.';
+  }
+  return message;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -16,14 +29,33 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true); setError('');
+    const supabase = getSupabaseBrowserClient();
     try {
-      const supabase = getSupabaseBrowserClient();
+      // 1. Authenticate with Supabase Auth (email + password).
       const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (signInError) throw signInError;
+      // The client returns a plain { message } object, not an Error, so pass the message on explicitly.
+      if (signInError) throw new Error(friendlyError(signInError.message));
+
+      // 2. Confirm the session was actually stored (sessionStorage can be blocked) before relying on it.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Signed in, but the browser could not keep the session. Allow site storage for this page and try again.');
+
+      // 3. Look up this user's row in admin_profiles.
+      const { data: profile, error: profileError } = await supabase.from('admin_profiles').select('full_name,role').eq('user_id', session.user.id).maybeSingle();
+      if (profileError) throw new Error(`Signed in, but the administrator profile could not be read: ${friendlyError(profileError.message)}`);
+      if (!profile) throw new Error('Signed in, but this account has no administrator profile.');
+
+      // 4. Authorize by role.
+      if (!ADMIN_ROLES.includes(profile.role)) throw new Error('This account does not have permission to use the content workspace.');
+
+      // 5. Go to the existing admin dashboard route.
       router.replace('/admin');
       router.refresh();
     } catch (err) {
+      // Never leave a session behind for a login that was not fully authorised.
+      try { await supabase.auth.signOut(); } catch { /* storage unavailable: nothing to clear */ }
       setError(err instanceof Error ? err.message : 'Sign in failed. Please try again.');
     } finally { setBusy(false); }
   }

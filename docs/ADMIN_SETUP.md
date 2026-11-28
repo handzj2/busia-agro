@@ -38,3 +38,24 @@ The browser session is held in session storage and the data operations use the a
 - Public pages still read the original TypeScript content files. Database content editing is available in `/admin`, but changing a database record does not yet change the public pages.
 - The About/company profile editor, contact-message inbox, tender editor, and dedicated media-library screen are not yet built.
 - A full production build and live Supabase end-to-end test still need to be run after the Vercel environment variables are supplied.
+
+## Sign-in troubleshooting
+
+`/login` checks each step and shows the first one that fails:
+
+| Message | Meaning / fix |
+| --- | --- |
+| `Could not reach the Supabase server…` | The browser could not connect. Check `NEXT_PUBLIC_SUPABASE_URL` is the real project URL (not the `YOUR-BUSIA-PROJECT` placeholder from `.env.example`), and that the site was **rebuilt/restarted** after setting it. |
+| `Invalid login credentials` | Supabase rejected the email/password. |
+| `…the browser could not keep the session…` | Session storage is blocked in this browser. |
+| `…the administrator profile could not be read: <detail>` | The `admin_profiles` query failed. The detail is PostgREST's own message (for example a wrong column name or an RLS policy). |
+| `…has no administrator profile.` | No row is visible for this user. Confirm the row exists and that RLS lets a signed-in user read their own row. |
+| `…does not have permission…` | The row's `role` is not `admin` or `editor`. |
+
+The Content-Security-Policy in `next.config.js` adds the exact origin of `NEXT_PUBLIC_SUPABASE_URL` to `connect-src`. That value is read when the app is **built or started**, so after changing it in Vercel you must redeploy, and locally you must restart `npm run dev`. In development only, `script-src` also allows `'unsafe-eval'` because `next dev` needs it; production does not.
+
+Profile lookup used by `/login`, `/admin` and the seed route (the column name is not defined anywhere in this repository, so confirm it in Supabase):
+
+```sql
+select user_id, full_name, role from public.admin_profiles where user_id = '<auth user id>';
+```
