@@ -98,6 +98,22 @@ vercel
 Or connect the GitHub repo directly in the Vercel dashboard for automatic
 deploys on every push.
 
+## Content workspace (admin)
+
+Authenticated staff workspace at `/admin` (sign-in at `/login`).
+
+- Visual product management with real image thumbnails
+- Image and video upload to Supabase Storage
+- Region / district support
+- Role-based users (admin / editor)
+- Import of existing static content
+
+Setup, migrations and storage policies: see `docs/ADMIN_SETUP.md`,
+`docs/STORAGE_POLICIES.md` and `docs/UPGRADE_DELIVERY.md`.
+
+Public pages still read from `content/*.ts` until each section is
+switched to the database after testing.
+
 ## Roadmap
 
 See `docs/BLUEPRINT.md` for the full V1 → V4 plan. In short: this site

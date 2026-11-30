@@ -1,17 +1,19 @@
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import Button from "@/components/Button";
-import { services } from "@/content/services";
-import { company } from "@/content/company";
+import { getServices, getCompany } from "@/lib/content/fromDb";
+import { company as staticCompany } from "@/content/company";
 import ProductRangeStrip from "@/components/ProductRangeStrip";
 
 export const metadata = {
-  title: `Services | ${company.name}`,
-  description: `Farm inputs, farmer advisory, equipment support, crop services and delivery from ${company.name}. Serving farmers across Eastern Uganda and beyond.`,
+  title: `Services | ${staticCompany.name}`,
+  description: `Farm inputs, farmer advisory, equipment support, crop services and delivery from ${staticCompany.name}. Serving farmers across Eastern Uganda and beyond.`,
   alternates: { canonical: "/services" }
 };
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const services = await getServices();
+  const company = await getCompany();
   return (
     <div className="mx-auto max-w-6xl px-6 py-16 md:py-20">
       <SectionHeading

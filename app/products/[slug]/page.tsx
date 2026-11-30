@@ -1,36 +1,61 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { productCategories } from "@/content/products";
-import { company } from "@/content/company";
+import { productCategories as staticCategories } from "@/content/products";
+import { getProductCategories, getCompany } from "@/lib/content/fromDb";
+import type { Product, ProductCategory } from "@/lib/types";
 
-const allProducts = productCategories.flatMap((category) =>
-  category.products.map((product) => ({ ...product, category }))
-);
+type ProductWithCategory = Omit<Product, "category"> & {
+  category: ProductCategory;
+};
 
-export function generateStaticParams() {
-  return allProducts.map((product) => ({ slug: product.slug }));
+function flatten(categories: ProductCategory[]): ProductWithCategory[] {
+  return categories.flatMap((category) =>
+    category.products.map((product) => {
+      const { category: _c, ...rest } = product as Product & { category?: string };
+      return { ...rest, category };
+    })
+  );
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }) {
-  const product = allProducts.find((p) => p.slug === params.slug);
+export function generateStaticParams() {
+  return flatten(staticCategories).map((product) => ({ slug: product.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const categories = await getProductCategories();
+  const product = flatten(categories).find((p) => p.slug === params.slug);
+  const company = await getCompany();
   if (!product) return {};
   return {
     title: `${product.name} | ${company.name}`,
-    description: product.description || `Buy ${product.name} from ${company.name}. Quality agricultural inputs for Ugandan farmers.`,
-    alternates: { canonical: `/products/${product.slug}` }
+    description:
+      product.description ||
+      `Buy ${product.name} from ${company.name}. Quality agricultural inputs for Ugandan farmers.`,
+    alternates: { canonical: `/products/${product.slug}` },
   };
 }
 
-// Product detail template — the page a customer lands on from a WhatsApp
-// share or a search result, so it carries the full pitch: what it is, why
-// it fits, and a direct enquiry path. Kept separate from the compact
-// ProductCard used in list/grid views.
-export default function ProductDetailPage({ params }: { params: { slug: string } }) {
+export default async function ProductDetailPage({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const [categories, company] = await Promise.all([
+    getProductCategories(),
+    getCompany(),
+  ]);
+  const allProducts = flatten(categories);
   const product = allProducts.find((p) => p.slug === params.slug);
   if (!product) notFound();
 
-  const related = product.category.products.filter((p) => p.slug !== product.slug).slice(0, 3);
+  const related = product.category.products
+    .filter((p) => p.slug !== product.slug)
+    .slice(0, 3);
   const whatsappHref = `https://wa.me/${company.whatsapp}?text=${encodeURIComponent(
     `Hello, I'm interested in ${product.name}. Please share more details.`
   )}`;
@@ -59,7 +84,9 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
         </div>
         <div>
           <p className="text-sm text-clay">{product.category.name}</p>
-          <h1 className="mt-2 font-serif text-3xl text-ink md:text-4xl">{product.name}</h1>
+          <h1 className="mt-2 font-serif text-3xl text-ink md:text-4xl">
+            {product.name}
+          </h1>
           <p className="mt-4 text-stone">{product.description}</p>
           <p className="mt-4 text-sm">
             <span className="text-ink">Availability: </span>
@@ -87,7 +114,9 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
 
       {related.length > 0 && (
         <div className="mt-16 border-t border-stone/20 pt-10">
-          <h2 className="font-serif text-xl text-ink">More in {product.category.name}</h2>
+          <h2 className="font-serif text-xl text-ink">
+            More in {product.category.name}
+          </h2>
           <div className="mt-6 grid gap-6 sm:grid-cols-3">
             {related.map((item) => (
               <Link

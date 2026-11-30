@@ -1,15 +1,17 @@
 import SectionHeading from "@/components/SectionHeading";
 import ProjectCard from "@/components/ProjectCard";
-import { projects } from "@/content/projects";
-import { company } from "@/content/company";
+import { getProjects, getCompany } from "@/lib/content/fromDb";
+import { company as staticCompany } from "@/content/company";
 
 export const metadata = {
-  title: `Projects | ${company.name}`,
-  description: `Project portfolio and partner work by ${company.name} in the Eastern region of Uganda.`,
+  title: `Projects | ${staticCompany.name}`,
+  description: `Project portfolio and partner work by ${staticCompany.name} in the Eastern region of Uganda.`,
   alternates: { canonical: "/projects" }
 };
 
-export default function ProjectsPage() {
+export default async function ProjectsPage() {
+  const projects = await getProjects();
+  const company = await getCompany();
   return (
     <div className="mx-auto max-w-6xl px-6 py-20">
       <SectionHeading

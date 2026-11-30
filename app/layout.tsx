@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Fraunces, Work_Sans } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -8,18 +7,11 @@ import MaintenanceScreen from "@/components/MaintenanceScreen";
 import { company } from "@/content/company";
 import { getSiteOrigin } from "@/lib/site";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"]
-});
-
-const workSans = Work_Sans({
-  subsets: ["latin"],
-  variable: "--font-worksans",
-  weight: ["400", "500", "600"]
-});
+/** Font variables: set via CSS in globals.css.
+ *  Production can re-enable next/font/google (Fraunces + Work Sans) when
+ *  the build environment can reach fonts.googleapis.com. */
+const fraunces = { variable: "--font-fraunces", className: "" };
+const workSans = { variable: "--font-worksans", className: "" };
 
 // metadataBase / OG URL — always a valid absolute HTTPS origin
 function getMetadataBase(): URL {

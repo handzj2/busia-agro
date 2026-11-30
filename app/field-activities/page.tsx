@@ -1,16 +1,18 @@
 import Image from "next/image";
 import SectionHeading from "@/components/SectionHeading";
 import ActivityCard from "@/components/ActivityCard";
-import { fieldActivities } from "@/content/activities";
-import { company } from "@/content/company";
+import { getFieldActivities, getCompany } from "@/lib/content/fromDb";
+import { company as staticCompany } from "@/content/company";
 
 export const metadata = {
-  title: `Field Activities | ${company.name}`,
-  description: `Field support, training and on-ground farmer activities by ${company.name} in Bududa, Manafwa, Busia and surrounding districts.`,
+  title: `Field Activities | ${staticCompany.name}`,
+  description: `Field support, training and on-ground farmer activities by ${staticCompany.name} in Bududa, Manafwa, Busia and surrounding districts.`,
   alternates: { canonical: "/field-activities" }
 };
 
-export default function FieldActivitiesPage() {
+export default async function FieldActivitiesPage() {
+  const fieldActivities = await getFieldActivities();
+  const company = await getCompany();
   const sorted = [...fieldActivities].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );

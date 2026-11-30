@@ -42,6 +42,7 @@ const nextConfig = {
           `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
+          "media-src 'self' blob: https:",
           "font-src 'self' data:",
           `connect-src 'self' https://formspree.io${supabase ? " " + supabase : ""}`,
           "frame-src 'self' https://www.google.com https://maps.google.com",

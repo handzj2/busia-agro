@@ -1,4 +1,4 @@
-# Busia content workspace setup
+# Busia content workspace setup (complete upgrade)
 
 ## Required Vercel environment variables
 
@@ -6,56 +6,93 @@ Set these for Development, Preview and Production using the **Busia Supabase pro
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Project URL from Supabase → Project Settings → API.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Publishable key (or legacy anon key) from the same project.
+- `NEXT_PUBLIC_SITE_URL`: Canonical site URL (e.g. `https://www.busiafamerssuupplies.com`).
+- `SITE_STATUS`: `ON` (normal) or `OFF` (maintenance page).
 
 Never put the `service_role` key in a `NEXT_PUBLIC_` variable or browser code.
 
+## Database migration
+
+Run the SQL in:
+
+`supabase/migrations/20261130_complete_admin_upgrade.sql`
+
+in the Supabase SQL Editor (after a backup). It:
+
+- Creates `regions` and `districts` with Uganda’s four regions and key districts.
+- Adds optional `region_id` / `district_id` (and `images` JSON) on content tables.
+- Adds `is_active` on `admin_profiles`.
+- Sets basic RLS for geo tables and profile management.
+
+Review and adjust RLS to match your existing policies if they differ.
+
+## Storage
+
+See `docs/STORAGE_POLICIES.md` for the `busia-media` bucket policies.
+
+- Public read for published media URLs.
+- Authenticated admin/editor upload, update and delete only.
+
+Supported uploads: images (`image/*`, ≤ 8 MB) and videos (`video/mp4`, `video/webm`, ≤ 50 MB).
+
 ## Administrator access
 
-The administrator must exist in Supabase Authentication → Users and have a matching row in `public.admin_profiles`. The profile's `role` must be `admin` or `editor`. Authentication is email/password.
+1. User exists in Supabase Authentication → Users (email/password).
+2. Matching row in `public.admin_profiles` with `role` = `admin` or `editor` and `is_active` = true.
+3. Sign in at `/login`.
 
-## Media
+## Workspace features (this upgrade)
 
-Uploads use the public `busia-media` Storage bucket. Public URLs are stored in content records. Only authenticated admin/editor accounts should be able to upload, update or delete objects under the bucket policies.
+| Area | Capability |
+|------|------------|
+| Products | Visual card grid with real image thumbnails, enlarge on click, upload/replace/remove, preview before save, category, availability, optional region/district |
+| Services, Field activities, Projects, News, Categories | Full create / edit / publish / unpublish / delete with image and (where applicable) video fields |
+| Media | Upload to `busia-media`, preview, clear URL; MP4/WebM for video |
+| Geography | Region → district cascading selects; filter lists by region; manage reference data view |
+| Users (admin only) | List profiles, change role (admin/editor), activate/deactivate |
+| Import | Idempotent import of existing `content/*.ts` by slug (does not delete source files) |
 
-## Current implementation boundary
+## Public website integration status
 
-`/login` now uses Supabase email/password authentication. `/admin` verifies the signed-in user's `admin_profiles` row and provides create, edit, publish/unpublish and delete controls for products, services, product categories, field activities, projects and news. It also supports image upload.
+- Public pages still read from `content/*.ts`. This is intentional.
+- Database edits do **not** yet change the public site.
+- Safe migration path:
+  1. Import content once.
+  2. Test create/edit/publish and media in Preview.
+  3. Switch individual public data sources to Supabase reads (with fallback to static) only after testing.
+  4. Keep static files until each section is verified.
 
-The public website continues to read from `content/*.ts`. This is intentional until the existing records are migrated and each public page is switched to database-backed reads and tested. Do not remove the static content files during that migration. The company profile, contact inbox and tender management are not yet included in the workspace UI.
+Do not remove the TypeScript content files during migration.
 
-## Safe rollout sequence
+## Security notes
 
-1. Add the two public Supabase project values to Vercel. Use the Busia project URL and its publishable/anon key only.
-2. Deploy to a Vercel Preview first.
-3. Open `/login`, sign in with the Auth user whose UUID is linked to `admin_profiles`, and confirm `/admin` opens.
-4. In the workspace, use **Import existing content** once. The import is idempotent by slug: matching rows are updated; it does not delete records or alter the TypeScript source files.
-5. Test create/edit/unpublish and image upload in Preview before promoting the deployment.
-
-The browser session is held in session storage and the data operations use the anon/publishable key plus the user's access token. Database and Storage Row Level Security remain the authorization boundary. Never expose a Supabase service-role key in the browser or a `NEXT_PUBLIC_` variable.
-
-## Not yet part of this phase
-
-- Public pages still read the original TypeScript content files. Database content editing is available in `/admin`, but changing a database record does not yet change the public pages.
-- The About/company profile editor, contact-message inbox, tender editor, and dedicated media-library screen are not yet built.
-- A full production build and live Supabase end-to-end test still need to be run after the Vercel environment variables are supplied.
+- Auth + RLS are the authorization boundary.
+- Browser uses only the anon/publishable key + the user’s access token.
+- Service-role key must never appear in client code or public env vars.
+- Confirmations on delete; prefer unpublish for published content.
+- Input validation for JSON fields, file type and size on upload.
 
 ## Sign-in troubleshooting
 
-`/login` checks each step and shows the first one that fails:
-
 | Message | Meaning / fix |
 | --- | --- |
-| `Could not reach the Supabase server…` | The browser could not connect. Check `NEXT_PUBLIC_SUPABASE_URL` is the real project URL (not the `YOUR-BUSIA-PROJECT` placeholder from `.env.example`), and that the site was **rebuilt/restarted** after setting it. |
-| `Invalid login credentials` | Supabase rejected the email/password. |
-| `…the browser could not keep the session…` | Session storage is blocked in this browser. |
-| `…the administrator profile could not be read: <detail>` | The `admin_profiles` query failed. The detail is PostgREST's own message (for example a wrong column name or an RLS policy). |
-| `…has no administrator profile.` | No row is visible for this user. Confirm the row exists and that RLS lets a signed-in user read their own row. |
-| `…does not have permission…` | The row's `role` is not `admin` or `editor`. |
+| `Could not reach the Supabase server…` | Check `NEXT_PUBLIC_SUPABASE_URL` and redeploy/restart. |
+| `Invalid login credentials` | Wrong email/password. |
+| `…has no administrator profile.` | Missing or invisible `admin_profiles` row (RLS). |
+| `…does not have permission…` | Role not `admin`/`editor`, or `is_active` is false. |
 
-The Content-Security-Policy in `next.config.js` adds the exact origin of `NEXT_PUBLIC_SUPABASE_URL` to `connect-src`. That value is read when the app is **built or started**, so after changing it in Vercel you must redeploy, and locally you must restart `npm run dev`. In development only, `script-src` also allows `'unsafe-eval'` because `next dev` needs it; production does not.
-
-Profile lookup used by `/login`, `/admin` and the seed route (the column name is not defined anywhere in this repository, so confirm it in Supabase):
+Profile lookup:
 
 ```sql
-select user_id, full_name, role from public.admin_profiles where user_id = '<auth user id>';
+select user_id, full_name, role, is_active
+from public.admin_profiles
+where user_id = '<auth user id>';
 ```
+
+## Outstanding / intentional limits
+
+- Company profile editor, contact inbox and tender management UI are not in this workspace (schema exists in planning docs).
+- Public pages remain static-backed until a tested switch.
+- New user *invitation* is done in Supabase Auth + manual `admin_profiles` row (documented in the Users panel); no service-role call from the browser.
+- Upload progress is a status message (not a byte-level progress bar); failures are reported and the form is left consistent.
+- Full production end-to-end test still requires real Supabase + Vercel env vars.

@@ -40,7 +40,42 @@ class BrowserSupabaseClient {
   };
   async request(path:string,options:{method?:string;body?:any;prefer?:string}={}){this.ensureConfigured();const {data:{session}}=await this.getSession();const headers:Record<string,string>={apikey:this.key,Authorization:`Bearer ${session?.access_token||this.key}`,Accept:'application/json'};if(options.body!==undefined)headers['Content-Type']='application/json';if(options.prefer)headers.Prefer=options.prefer;const response=await fetch(`${this.url}${path}`,{method:options.method||'GET',headers,body:options.body===undefined?undefined:JSON.stringify(options.body)});const text=await response.text();const body=text?JSON.parse(text):null;if(!response.ok)throw new Error(body?.message||body?.hint||body?.details||`Supabase request failed (${response.status})`);return body;}
   from(table:string){return new Query(this,table);}
-  storage={from:(bucket:string)=>({upload:async(path:string,file:File,_options?:{upsert?:boolean})=>{try{this.ensureConfigured();const {data:{session}}=await this.getSession();const response=await fetch(`${this.url}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`,{method:'POST',headers:{apikey:this.key,Authorization:`Bearer ${session?.access_token||this.key}`,'Content-Type':file.type||'application/octet-stream','x-upsert':'false'},body:file});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.message||'File upload failed');return {data:body,error:null};}catch(error){return {data:null,error:{message:error instanceof Error?error.message:'File upload failed'}};}},getPublicUrl:(path:string)=>({data:{publicUrl:`${this.url}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`}})})};
+  storage={from:(bucket:string)=>({
+    upload:async(path:string,file:File,options?:{upsert?:boolean})=>{
+      try{
+        this.ensureConfigured();
+        const {data:{session}}=await this.getSession();
+        const response=await fetch(`${this.url}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`,{
+          method:'POST',
+          headers:{
+            apikey:this.key,
+            Authorization:`Bearer ${session?.access_token||this.key}`,
+            'Content-Type':file.type||'application/octet-stream',
+            'x-upsert':options?.upsert?'true':'false'
+          },
+          body:file
+        });
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(body.message||body.error||'File upload failed');
+        return {data:body,error:null};
+      }catch(error){return {data:null,error:{message:error instanceof Error?error.message:'File upload failed'}};}
+    },
+    remove:async(paths:string[])=>{
+      try{
+        this.ensureConfigured();
+        const {data:{session}}=await this.getSession();
+        const response=await fetch(`${this.url}/storage/v1/object/${bucket}`,{
+          method:'DELETE',
+          headers:{apikey:this.key,Authorization:`Bearer ${session?.access_token||this.key}`,'Content-Type':'application/json'},
+          body:JSON.stringify({prefixes:paths})
+        });
+        const body=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(body.message||'File delete failed');
+        return {data:body,error:null};
+      }catch(error){return {data:null,error:{message:error instanceof Error?error.message:'File delete failed'}};}
+    },
+    getPublicUrl:(path:string)=>({data:{publicUrl:`${this.url}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`}})
+  })};
 }
 let client: BrowserSupabaseClient|null=null;
 export function getSupabaseBrowserClient(){if(!client)client=new BrowserSupabaseClient();return client;}

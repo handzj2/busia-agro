@@ -4,16 +4,18 @@ import ImpactStats from "@/components/ImpactStats";
 import TrustStrip from "@/components/TrustStrip";
 import Button from "@/components/Button";
 import { MissionIcon, VisionIcon } from "@/components/Icons";
-import { company } from "@/content/company";
+import { getCompany } from "@/lib/content/fromDb";
+import { company as staticCompany } from "@/content/company";
 import BrandBanner from "@/components/BrandBanner";
 
 export const metadata = {
-  title: `About Us | ${company.name}`,
-  description: `Learn about ${company.name} — serving farmers since ${company.foundedYear} with quality inputs, advice, and services across ${company.regionsServed.slice(0, 3).join(", ")} and beyond.`,
+  title: `About Us | ${staticCompany.name}`,
+  description: `Learn about ${staticCompany.name} — serving farmers since ${staticCompany.foundedYear} with quality inputs, advice, and services across ${staticCompany.regionsServed.slice(0, 3).join(", ")} and beyond.`,
   alternates: { canonical: "/about" }
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const company = await getCompany();
   return (
     <>
       {/* Page hero */}
